@@ -1,0 +1,17 @@
+# Example workflow - copy this file into YOUR repo to use the Action
+name: PR Risk Analyzer
+on: [pull_request]
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: huseyindeger-dev/pr-risk-analyzer@v1
+        with:
+          groq-api-key: ${{ secrets.GROQ_API_KEY }}
+          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
+          # openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
+          # cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          # cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

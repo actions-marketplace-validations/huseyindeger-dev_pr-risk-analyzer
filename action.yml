@@ -1,0 +1,51 @@
+name: "PR Risk Analyzer"
+description: "Hybrid PR risk analysis: free rule checks + AI fallback chain (Groq -> Gemini -> OpenRouter -> Cloudflare). If all AI providers fail, rule checks still run."
+
+inputs:
+  groq-api-key:
+    description: "Groq API key (free at console.groq.com). Primary AI provider."
+    required: false
+    default: ""
+  gemini-api-key:
+    description: "Google Gemini API key (free at aistudio.google.com). Fallback #1."
+    required: false
+    default: ""
+  openrouter-api-key:
+    description: "OpenRouter API key (free models available). Fallback #2."
+    required: false
+    default: ""
+  cloudflare-api-token:
+    description: "Cloudflare API token. Fallback #3 (needs account id below)."
+    required: false
+    default: ""
+  cloudflare-account-id:
+    description: "Cloudflare Account ID (for Workers AI)."
+    required: false
+    default: ""
+  github-token:
+    description: "GitHub token for posting comments."
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Install dependencies
+      shell: bash
+      run: pip install -r ${{ github.action_path }}/requirements.txt
+
+    - name: Run PR Risk Analyzer (Hybrid)
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        GROQ_API_KEY: ${{ inputs.groq-api-key }}
+        GEMINI_API_KEY: ${{ inputs.gemini-api-key }}
+        OPENROUTER_API_KEY: ${{ inputs.openrouter-api-key }}
+        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-api-token }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ inputs.cloudflare-account-id }}
+      run: python ${{ github.action_path }}/src/analyzer.py
