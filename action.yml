@@ -1,5 +1,9 @@
-name: "PR Risk Analyzer"
-description: "Hybrid PR risk analysis: free rule checks + AI fallback chain (Groq -> Gemini -> OpenRouter -> Cloudflare). If all AI providers fail, rule checks still run."
+name: "PR Risk Analyzer - Hybrid AI"
+description: "Free PR risk checks + AI review with auto fallback (Groq, Gemini, OpenRouter, Cloudflare)."
+author: "Hüseyin Değer"
+branding:
+  icon: "shield"
+  color: "blue"
 
 inputs:
   groq-api-key:
