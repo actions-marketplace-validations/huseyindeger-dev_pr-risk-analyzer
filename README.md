@@ -30,6 +30,10 @@ Automatically analyzes every Pull Request for risk and posts a clear review comm
 
 ![Architecture](docs/architecture.svg)
 
+### Example PR comment
+
+![PR risk comment](docs/pr-comment.png)
+
 ## 🔗 Hybrid fallback chain
 
 ```
