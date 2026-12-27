@@ -1,74 +1,77 @@
-# Getting Started — Hybrid PR Risk Analyzer
+# Getting Started — PR Risk Analyzer
 
-## How the hybrid fallback works
+PR Risk Analyzer can post a rule-based risk report without any AI provider key. Add AI review only after the basic workflow is working.
 
-1. Groq is rate-limited → it falls back to Gemini
-2. Gemini is also unavailable → it falls back to OpenRouter
-3. OpenRouter is unavailable too → it falls back to Cloudflare
-4. Every AI provider fails → only the rule-based analysis runs, and a comment is still posted
+## 1. Install the GitHub Action (no API key)
 
-So even if the AI never works, the tool is still useful: the free rule checks (secrets, PR size, missing tests, sensitive files) always run.
-
-## 1. Get the code
-
-```bash
-git clone https://github.com/huseyindeger-dev/pr-risk-analyzer.git
-cd pr-risk-analyzer
-pip install -r requirements.txt
-python src/analyzer.py --demo   # quick smoke test, no API key needed
-```
-
-## 2. Get free API keys (none of them require a credit card)
-
-| Provider | Where to get a key | Notes |
-|----------|--------------------|-------|
-| Groq | [console.groq.com](https://console.groq.com) → API Keys | Primary provider |
-| Gemini | [aistudio.google.com](https://aistudio.google.com) → Get API key | Fallback 1 |
-| OpenRouter | [openrouter.ai](https://openrouter.ai) → Keys | Fallback 2 (free models available) |
-| Cloudflare | [dash.cloudflare.com](https://dash.cloudflare.com) → Workers AI | Fallback 3 (optional, needs an account ID) |
-
-You do not need all of them — **one key is enough**, the rest are backups.
-
-## 3. Add the workflow to your repo
-
-Create `.github/workflows/pr-risk.yml`:
+Create `.github/workflows/pr-risk.yml` in your repository:
 
 ```yaml
 name: PR Risk Analyzer
 on: [pull_request]
 
+permissions:
+  contents: read
+  pull-requests: write
+
 jobs:
   analyze:
     runs-on: ubuntu-latest
-    permissions:
-      pull-requests: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: huseyindeger-dev/pr-risk-analyzer@v1
+```
+
+Open a pull request or push another commit to an existing pull request. The Action should post or update its risk comment. The workflow needs `pull-requests: write` permission to comment.
+
+## 2. What works without AI?
+
+- Rule-based risk score (0–100)
+- Suspected secret detection on added diff lines
+- Large pull request and many-files warnings
+- Sensitive-file checks
+- Missing-test warning
+- TODO/FIXME/HACK detection
+- One comment that is updated on subsequent runs
+
+Rule-based checks run in the GitHub Actions runner. They are pattern-based safeguards, not a guarantee that every secret or risky change will be found.
+
+## 3. Optional: enable AI review
+
+AI review uses your own provider key. You only need one provider; the others are optional fallbacks.
+
+| Provider | API key secret |
+|----------|----------------|
+| Groq | `GROQ_API_KEY` |
+| Gemini | `GEMINI_API_KEY` |
+| OpenRouter | `OPENROUTER_API_KEY` |
+| Cloudflare Workers AI | `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` |
+
+Add the key under **Repository → Settings → Secrets and variables → Actions**. Then add the relevant input to the Action step, for example:
+
+```yaml
       - uses: huseyindeger-dev/pr-risk-analyzer@v1
         with:
           groq-api-key: ${{ secrets.GROQ_API_KEY }}
-          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
-          # openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
-          # cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          # cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 ```
 
-## 4. Add the secrets
+If every provider is unavailable or returns an invalid response, the Action falls back to rule-based analysis.
 
-Repo → **Settings → Secrets and variables → Actions → New repository secret**
+## 4. Optional: configure the checks
 
-- `GROQ_API_KEY`
-- `GEMINI_API_KEY`
+Copy [`.pr-risk.yml`](.pr-risk.yml) into the root of your repository and adjust thresholds, penalties, enabled checks, sensitive-file patterns, and AI diff limits. Missing or invalid configuration values fall back to defaults with a warning.
 
-## 5. (Optional) Tune it with `.pr-risk.yml`
+## 5. Run the local demo
 
-Copy [`.pr-risk.yml`](.pr-risk.yml) into your repo root to adjust size thresholds, penalties, which checks run, sensitive-file patterns, and the AI diff budget. If the file is missing, built-in defaults are used.
+```bash
+git clone https://github.com/huseyindeger-dev/pr-risk-analyzer.git
+cd pr-risk-analyzer
+pip install -r requirements.txt
+python src/analyzer.py --demo
+python -m pytest -q tests/
+```
 
-## 6. Test it on your own repo
+## 6. Report your experience
 
-Open a pull request and watch the bot comment. On subsequent pushes it updates the same comment instead of posting a new one every time.
+Found a bug or have a suggestion? Open an [issue](https://github.com/huseyindeger-dev/pr-risk-analyzer/issues). If you tried the Action in a public repository and are comfortable sharing the workflow run, include its URL in your feedback. Never include API keys, tokens, private diffs, or other secrets.
 
-## Next steps
-
-- Publish releases (`v1.1.0`, `v1.2`, ...) and keep the floating `v1` tag in sync
-- Reply to issues and pull requests — active maintenance is visible proof of quality
-- Gather users: every repo running the Action is a reference
