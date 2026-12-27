@@ -19,13 +19,14 @@ Automatically analyzes every Pull Request for risk and posts a clear review comm
 | Check | What it catches |
 |-------|-----------------|
 | 🔴 Risk score | 0-100 score for every PR |
-| 🔑 Secret detection | API keys, passwords, AWS/GitHub tokens in diffs |
+| 🔑 Secret detection | API keys, passwords, AWS/GitHub/Google/Slack tokens, JWTs in added lines — placeholders ignored |
 | 📏 Large PR | Flags PRs over 200 / 500 / 1000 lines |
 | 🧪 Missing tests | Code changed but no tests touched |
 | ⚙️ Sensitive files | `.env`, Docker, CI workflows, lockfiles |
 | 🤖 Hybrid AI | Groq → Gemini → OpenRouter → Cloudflare |
 | 🛟 Graceful degradation | AI down? Rules still protect you |
 | 💬 Single comment | New pushes update the same comment instead of spamming the PR |
+| ⚙️ Configurable | Optional `.pr-risk.yml` tunes thresholds, penalties, checks and the AI diff budget |
 
 ## 🖼️ How it works
 
@@ -121,14 +122,28 @@ See [examples/example-comment.md](examples/example-comment.md) for full example.
 | `openrouter-api-key` | No | OpenRouter key. Fallback 2. |
 | `cloudflare-api-token` + `cloudflare-account-id` | No | Cloudflare. Fallback 3. |
 | `github-token` | No | Defaults to `github.token`. |
+| `config-path` | No | Path to `.pr-risk.yml` in your repo. Missing file = built-in defaults. |
 
 Without any key, only free rule checks run.
+
+### Optional config file (`.pr-risk.yml`)
+
+Copy [`.pr-risk.yml`](.pr-risk.yml) into your repo root and adjust thresholds, penalties, which checks run, sensitive-file patterns, and the AI diff budget (`ai.max_files`, `ai.max_chars_per_file`, `ai.max_total_chars`). Every key is optional; invalid values are ignored with a warning in the Action log — a config typo never breaks the analysis.
+
+```yaml
+thresholds:
+  very_large_pr_lines: 1000
+penalties:
+  secret: 40
+checks:
+  todos: false
+```
 
 ## 🔒 Privacy & security
 
 - Rule checks run **entirely inside GitHub Actions** — code never leaves the runner.
 - AI mode sends only a **truncated diff** to the provider you choose, using **your own key**.
-- We never log secrets. Patterns are regex-based, no external calls for rules.
+- We never log secrets. Patterns are regex-based (added lines only, placeholders ignored), no external calls for rules.
 
 ## 🧪 Development
 
@@ -144,9 +159,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for details. New users: start with the [G
 ## 🗺️ Roadmap
 
 - [x] v1.0 — Hybrid AI + rules, GitHub Action
-- [ ] v1.1 — Config file (`.pr-risk.yml`) to tune thresholds
-- [ ] v1.2 — GitLab / Bitbucket support
-- [ ] v2.0 — Local CLI mode (`pr-risk analyze ./diff`)
+- [x] v1.1 — English documentation, single-comment updates, GitHub API pagination
+- [x] v1.2 — Config file (`.pr-risk.yml`) to tune thresholds, expanded secret scanning
+- [ ] GitLab / Bitbucket support
+- [ ] Local CLI mode (`pr-risk analyze ./diff`)
 
 ## 🤝 Contributing
 

@@ -21,8 +21,10 @@ pip install -r requirements.txt
 ## Running tests
 
 ```bash
-python -m pytest tests/ -v
-# or without pytest:
+pip install pytest pytest-cov ruff
+python -m ruff check src tests
+python -m pytest -q --cov=src --cov-report=term-missing tests/
+# or without pytest, just the rule-based tests:
 python tests/test_rules.py
 ```
 

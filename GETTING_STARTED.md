@@ -59,7 +59,11 @@ Repo → **Settings → Secrets and variables → Actions → New repository sec
 - `GROQ_API_KEY`
 - `GEMINI_API_KEY`
 
-## 5. Test it on your own repo
+## 5. (Optional) Tune it with `.pr-risk.yml`
+
+Copy [`.pr-risk.yml`](.pr-risk.yml) into your repo root to adjust size thresholds, penalties, which checks run, sensitive-file patterns, and the AI diff budget. If the file is missing, built-in defaults are used.
+
+## 6. Test it on your own repo
 
 Open a pull request and watch the bot comment. On subsequent pushes it updates the same comment instead of posting a new one every time.
 

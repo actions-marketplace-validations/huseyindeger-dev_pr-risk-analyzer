@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [v1.2.0] - 2026-12-27
+### Added
+- Config file: optional `.pr-risk.yml` (new `config-path` action input) tunes size thresholds, penalties, which checks run, sensitive-file patterns, and the AI diff budget — invalid values fall back to defaults with a warning
+- Expanded secret scanning: GitHub fine-grained/OAuth tokens, AWS temporary keys, Google API keys, Slack tokens/webhooks, JWTs, bearer tokens, and credentials in connection URLs
+- Risk-prioritised AI diff: files most likely to matter (suspected secrets, sensitive files, CI/config, source) are sent to the AI first within a configurable budget, instead of simply truncating the first files
+- CI quality gates: Ruff lint (`pyproject.toml`) and coverage reporting with a 70% minimum
+
+### Changed
+- Secret checks now scan only *added* diff lines, and placeholder values (`your-api-key-here`, `example`, ...) are ignored to reduce false positives
+- Default AI diff budget raised from 6,000 to 12,000 characters (configurable, hard-capped in the AI client)
+
 ## [v1.1.0] - 2026-12-27
 ### Added
 - Documentation and log messages are now fully in English; the Turkish getting-started guide was replaced by `GETTING_STARTED.md`

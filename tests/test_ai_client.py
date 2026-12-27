@@ -63,3 +63,38 @@ def test_call_llm_uses_timeout_and_no_sdk_retries():
     assert result == "ok"
     assert captured["init"]["timeout"] == ai_client.AI_TIMEOUT_SECONDS
     assert captured["init"]["max_retries"] == 0
+
+
+def test_fallback_chain_moves_to_next_provider_on_error():
+    tried = []
+
+    class FakeCompletions:
+        def __init__(self, base_url):
+            self.base_url = base_url
+
+        def create(self, **kwargs):
+            tried.append(self.base_url)
+            if "groq" in self.base_url:
+                raise RuntimeError("rate limited")
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content=GOOD))]
+            )
+
+    class FakeOpenAI:
+        def __init__(self, base_url=None, **kwargs):
+            self.chat = SimpleNamespace(completions=FakeCompletions(base_url))
+
+    env = {"GROQ_API_KEY": "k1", "GEMINI_API_KEY": "k2"}
+    with patch.dict(os.environ, env, clear=True), \
+            patch.object(ai_client, "OpenAI", FakeOpenAI):
+        result = ai_client.analyze_with_ai("some diff", ["src/app.py"])
+
+    assert result == GOOD
+    assert len(tried) == 2
+    assert "groq" in tried[0]
+    assert "googleapis" in tried[1]
+
+
+def test_no_keys_returns_none():
+    with patch.dict(os.environ, {}, clear=True):
+        assert ai_client.analyze_with_ai("some diff", ["src/app.py"]) is None
