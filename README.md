@@ -27,6 +27,8 @@ Automatically analyzes every Pull Request for risk and posts a clear review comm
 | 🛟 Graceful degradation | AI down? Rules still protect you |
 | 💬 Single comment | New pushes update the same comment instead of spamming the PR |
 | ⚙️ Configurable | Optional `.pr-risk.yml` tunes thresholds, penalties, checks and the AI diff budget |
+| 🕶️ Secret redaction | Suspected secrets are replaced with `[REDACTED: ...]` before any diff reaches an AI provider |
+| 🚪 Optional gate | `fail-threshold` input + `risk-score`/`risk-label`/`findings-count` outputs turn the comment into a merge gate |
 
 ## 🖼️ How it works
 
@@ -84,6 +86,7 @@ jobs:
         with:
           groq-api-key: ${{ secrets.GROQ_API_KEY }}
           gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
+          # fail-threshold: 60   # uncomment to fail the step on high-risk PRs
           # openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
 ```
 
@@ -123,8 +126,19 @@ See [examples/example-comment.md](examples/example-comment.md) for full example.
 | `cloudflare-api-token` + `cloudflare-account-id` | No | Cloudflare. Fallback 3. |
 | `github-token` | No | Defaults to `github.token`. |
 | `config-path` | No | Path to `.pr-risk.yml` in your repo. Missing file = built-in defaults. |
+| `fail-threshold` | No | Risk score (0–100) at or above which the step **fails** (after posting the comment). Empty = never fail. |
 
 Without any key, only free rule checks run.
+
+The Action also exposes step outputs — `risk-score`, `risk-label` (`Low`/`Medium`/`High`) and `findings-count` — so downstream steps can branch on the result:
+
+```yaml
+- uses: huseyindeger-dev/pr-risk-analyzer@v1
+  id: risk
+# ...
+- if: steps.risk.outputs.risk-score >= 60
+  run: echo "Needs a second reviewer"
+```
 
 ### Optional config file (`.pr-risk.yml`)
 
@@ -142,8 +156,8 @@ checks:
 ## 🔒 Privacy & security
 
 - Rule checks run **entirely inside GitHub Actions** — code never leaves the runner.
-- AI mode sends only a **truncated diff** to the provider you choose, using **your own key**.
-- We never log secrets. Patterns are regex-based (added lines only, placeholders ignored), no external calls for rules.
+- AI mode sends only a **truncated diff** to the provider you choose, using **your own key** — and suspected secrets in that diff are replaced with `[REDACTED: ...]` markers first, so secret values never leave the runner.
+- We never log secrets. Patterns are regex-based (added lines only, placeholders ignored), no external calls for rules. See [SECURITY.md](SECURITY.md) to report a vulnerability privately.
 
 ## 🧪 Development
 
@@ -151,7 +165,8 @@ checks:
 git clone https://github.com/huseyindeger-dev/pr-risk-analyzer.git
 cd pr-risk-analyzer
 pip install -r requirements.txt
-python tests/test_rules.py
+python src/analyzer.py --demo   # smoke test, no keys needed
+python -m pytest -q tests/      # full test suite
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for details. New users: start with the [Getting Started guide](GETTING_STARTED.md).
@@ -161,6 +176,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for details. New users: start with the [G
 - [x] v1.0 — Hybrid AI + rules, GitHub Action
 - [x] v1.1 — English documentation, single-comment updates, GitHub API pagination
 - [x] v1.2 — Config file (`.pr-risk.yml`) to tune thresholds, expanded secret scanning
+- [x] v1.3 — Secret redaction before AI, Action outputs + opt-in `fail-threshold` gate, modular codebase
 - [ ] GitLab / Bitbucket support
 - [ ] Local CLI mode (`pr-risk analyze ./diff`)
 

@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+## [v1.3.0] - 2026-12-27
+### Added
+- Secret redaction before AI: suspected secrets in the diff are replaced with `[REDACTED: <label>]` markers (including whole/unterminated private-key blocks) before truncation, so secret values never leave the runner — files are still risk-prioritised using the original patch internally
+- Action outputs: `risk-score`, `risk-label` and `findings-count` are published via `$GITHUB_OUTPUT` for downstream steps
+- Opt-in merge gate: new `fail-threshold` action input (also `--fail-threshold` / `$PR_RISK_FAIL_THRESHOLD`) fails the step with exit 1 when the score meets/exceeds it — only after the comment has been posted; empty/invalid values disable the gate with a warning
+- `SECURITY.md` (private vulnerability reporting) and Dependabot (pip + GitHub Actions, weekly)
+
+### Changed
+- Codebase split into focused modules — `src/risk_config.py` (config), `src/rules.py` (checks/redaction/AI diff), `src/github_client.py` (GitHub API + comment) — with `src/analyzer.py` as a thin entrypoint that re-exports the previous public API, so existing imports keep working
+- Package version is now exposed as `analyzer.__version__` and shown in demo mode
+
+### Fixed
+- Missing-tests check now covers `.tsx`/`.jsx` (and C/C++/C#) via the shared code-extension list instead of a narrower ad-hoc list
+
+### Tests
+- 15 new tests (redaction leakage, threshold/output semantics, `main()` gating, facade compatibility); suite coverage rose from 78% to 86%
+
 ## [v1.2.0] - 2026-12-27
 ### Added
 - Config file: optional `.pr-risk.yml` (new `config-path` action input) tunes size thresholds, penalties, which checks run, sensitive-file patterns, and the AI diff budget — invalid values fall back to defaults with a warning
