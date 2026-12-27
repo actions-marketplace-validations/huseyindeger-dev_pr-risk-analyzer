@@ -1,0 +1,45 @@
+# PR Risk Analyzer configuration
+# Copy this file to your repository root (or pass its path via the
+# `config-path` action input). Every key is optional — anything omitted
+# falls back to the defaults shown here. Invalid values are ignored
+# with a warning in the Action log; the analysis never crashes on a
+# config typo.
+
+thresholds:
+  medium_pr_lines: 200       # > this many changed lines  -> medium PR warning
+  large_pr_lines: 500        # > this many changed lines  -> large PR warning
+  very_large_pr_lines: 1000  # > this many changed lines  -> very large PR warning
+  many_files: 20             # > this many files changed  -> warning
+
+penalties:
+  secret: 40                 # per file with a suspected secret (added lines only)
+  sensitive_file: 15         # per sensitive file changed
+  missing_tests: 20          # code changed but no test files touched
+  medium_pr: 10
+  large_pr: 20
+  very_large_pr: 30
+  many_files: 10
+
+checks:
+  secrets: true
+  sensitive_files: true
+  missing_tests: true
+  large_pr: true
+  todos: true
+
+# Substrings matched against changed filenames. Replaces the default
+# list entirely when set.
+sensitive_files:
+  - ".env"
+  - "docker-compose"
+  - "Dockerfile"
+  - "package-lock.json"
+  - "requirements.txt"
+  - ".github/workflows/"
+  - "terraform"
+  - ".tfvars"
+
+ai:
+  max_files: 20              # max files included in the AI diff (risk-prioritised)
+  max_chars_per_file: 1500   # per-file diff cap sent to the AI
+  max_total_chars: 12000     # total diff budget sent to the AI

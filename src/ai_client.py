@@ -17,6 +17,7 @@ Accuracy guardrails:
 """
 import os
 import re
+
 from openai import OpenAI
 
 # --- Provider configs (all OpenAI-compatible) ---
@@ -132,6 +133,11 @@ def validate_ai_output(text: str) -> str | None:
 # to try the next provider in the fallback chain.
 AI_TIMEOUT_SECONDS = 30.0
 
+# Hard safety cap on the diff included in a prompt, regardless of what
+# the caller built. The analyzer normally budgets well below this via
+# its own config (`ai.max_total_chars` in .pr-risk.yml).
+AI_DIFF_MAX_CHARS = 12000
+
 
 def _call_llm(base_url: str, api_key: str, model: str, prompt: str) -> str:
     client = OpenAI(
@@ -152,14 +158,19 @@ def _call_llm(base_url: str, api_key: str, model: str, prompt: str) -> str:
     return (resp.choices[0].message.content or "").strip()
 
 
-def analyze_with_ai(diff_summary: str, files_changed: list[str]) -> str | None:
+def analyze_with_ai(
+    diff_summary: str,
+    files_changed: list[str],
+    max_diff_chars: int = AI_DIFF_MAX_CHARS,
+) -> str | None:
     """
     Try each provider in order. First VALID reply wins.
     Returns None if all fail, reply is invalid, or no keys -> caller uses rule-based only.
     """
+    cap = max(1, min(max_diff_chars, AI_DIFF_MAX_CHARS))
     prompt = USER_TEMPLATE.format(
         files="\n".join(files_changed[:30]) or "(none)",
-        diff=diff_summary[:6000] or "(empty)",
+        diff=diff_summary[:cap] or "(empty)",
     )
 
     tried_any = False

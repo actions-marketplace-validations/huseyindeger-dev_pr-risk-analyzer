@@ -30,6 +30,10 @@ inputs:
     description: "GitHub token for posting comments."
     required: false
     default: ${{ github.token }}
+  config-path:
+    description: "Path to the .pr-risk.yml config file in your repo. Missing file = built-in defaults."
+    required: false
+    default: ".pr-risk.yml"
 
 runs:
   using: "composite"
@@ -52,4 +56,5 @@ runs:
         OPENROUTER_API_KEY: ${{ inputs.openrouter-api-key }}
         CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-api-token }}
         CLOUDFLARE_ACCOUNT_ID: ${{ inputs.cloudflare-account-id }}
+        PR_RISK_CONFIG: ${{ inputs.config-path }}
       run: python ${{ github.action_path }}/src/analyzer.py

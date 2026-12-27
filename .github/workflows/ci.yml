@@ -17,8 +17,10 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install
-        run: pip install -r requirements.txt pytest
-      - name: Test
-        run: python -m pytest -q tests/
+        run: pip install -r requirements.txt pytest pytest-cov ruff
+      - name: Lint (Ruff)
+        run: python -m ruff check src tests
+      - name: Test with coverage
+        run: python -m pytest -q --cov=src --cov-report=term-missing --cov-fail-under=70 tests/
       - name: Demo smoke test (no keys needed)
         run: python src/analyzer.py --demo
