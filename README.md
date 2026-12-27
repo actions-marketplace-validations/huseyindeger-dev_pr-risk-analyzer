@@ -98,7 +98,7 @@ To add AI feedback, create a provider API key and save it as a GitHub Actions re
 
 AI review is optional. Without a configured provider, the rule-based report still runs. When AI is enabled, the Action sends a budget-limited diff to your chosen provider after pattern-based secret redaction.
 
-See [Getting Started](GETTING_STARTED.md) for setup details and [Configuration](#️-configuration) for all inputs.
+See [Getting Started](GETTING_STARTED.md) for setup details and [action.yml](action.yml) for all available inputs.
 
 ## 📝 Example output
 
