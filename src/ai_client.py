@@ -126,8 +126,20 @@ def validate_ai_output(text: str) -> str | None:
     return text.strip()
 
 
+# Bound every provider call. Without a timeout a hung/slow provider could
+# stall the whole Action (the SDK default timeout is very generous), and
+# the SDK's built-in retries would multiply that wait before we ever get
+# to try the next provider in the fallback chain.
+AI_TIMEOUT_SECONDS = 30.0
+
+
 def _call_llm(base_url: str, api_key: str, model: str, prompt: str) -> str:
-    client = OpenAI(base_url=base_url, api_key=api_key)
+    client = OpenAI(
+        base_url=base_url,
+        api_key=api_key,
+        timeout=AI_TIMEOUT_SECONDS,
+        max_retries=0,  # fallback chain handles retry via the next provider
+    )
     resp = client.chat.completions.create(
         model=model,
         messages=[

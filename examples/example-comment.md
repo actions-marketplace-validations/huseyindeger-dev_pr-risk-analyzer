@@ -1,3 +1,4 @@
+<!-- pr-risk-analyzer -->
 ## 🛡️ PR Risk Analysis
 
 **Risk Score: 65/100 (🔴 High)** · 4 file(s) changed
