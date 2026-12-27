@@ -55,20 +55,11 @@ PR opened
 
 Each provider is tried in order. First success wins. No single point of failure.
 
-## 🚀 Quick start
+## 🚀 Quick start — no AI key required
 
-**1. Get free API keys (no card, 5 minutes)**
+Start with the rule-based checks. You do **not** need an AI provider account, API key, or billing setup to try the Action.
 
-| Provider | Where | Priority |
-|----------|-------|----------|
-| Groq | [console.groq.com](https://console.groq.com) → API Keys | Primary |
-| Gemini | [aistudio.google.com](https://aistudio.google.com) → Get API key | Fallback 1 |
-| OpenRouter | [openrouter.ai](https://openrouter.ai) → Keys | Fallback 2 |
-| Cloudflare | [dash.cloudflare.com](https://dash.cloudflare.com) → Workers AI | Fallback 3 (optional) |
-
-You only need **one** key. Others are backups.
-
-**2. Add the workflow to your repo**
+**1. Add this workflow to your repository**
 
 Create `.github/workflows/pr-risk.yml`:
 
@@ -76,29 +67,38 @@ Create `.github/workflows/pr-risk.yml`:
 name: PR Risk Analyzer
 on: [pull_request]
 
+permissions:
+  contents: read
+  pull-requests: write
+
 jobs:
   analyze:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: huseyindeger-dev/pr-risk-analyzer@v1
+```
+
+**2. Open or update a pull request**
+
+The Action posts a risk comment using rule-based checks. It can flag suspected secrets in added lines, large PRs, changed sensitive files, missing test changes, and added TODO/FIXME markers. Make sure the workflow has `pull-requests: write` permission so it can comment.
+
+**3. Enable AI review later (optional)**
+
+To add AI feedback, create a provider API key and save it as a GitHub Actions repository secret. For example, add `GROQ_API_KEY` under **Settings → Secrets and variables → Actions**, then extend the Action step:
+
+```yaml
+      - uses: huseyindeger-dev/pr-risk-analyzer@v1
         with:
           groq-api-key: ${{ secrets.GROQ_API_KEY }}
-          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
-          # fail-threshold: 60   # uncomment to fail the step on high-risk PRs
+          # Optional fallbacks:
+          # gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
           # openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
 ```
 
-**3. Add secrets**
+AI review is optional. Without a configured provider, the rule-based report still runs. When AI is enabled, the Action sends a budget-limited diff to your chosen provider after pattern-based secret redaction.
 
-Repo → Settings → Secrets and variables → Actions → New repository secret
-- `GROQ_API_KEY`
-- `GEMINI_API_KEY`
-
-Done. Open a PR and watch the bot comment. 🎉
+See [Getting Started](GETTING_STARTED.md) for setup details and [action.yml](action.yml) for all available inputs.
 
 ## 📝 Example output
 
