@@ -193,3 +193,5 @@ Issues and PRs welcome! See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## 📄 License
 
 [MIT](LICENSE) © 2026 Hüseyin Değer
+api = 29731cghdvkjg12381cmfdıvv2431
+token = jdbljj123930189*23bnjdbc__?'!kjlfnsv
