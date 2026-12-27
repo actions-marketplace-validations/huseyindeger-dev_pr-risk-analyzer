@@ -20,6 +20,14 @@ def write_config(tmpdir, text):
     return path
 
 
+# Random-looking (non-sequential) fake credential: detection tests that
+# run in a test-file context must use values that do not look like
+# synthetic fixtures, or the fixture-noise suppression will (correctly)
+# treat them as test data. Split into fragments so this source line
+# itself contains no complete credential-shaped literal.
+RANDOM_API_KEY = "Xk9Qm2Lp" + "7Rt4Vw8Yz3Bc6Nh5Jd"
+
+
 # ---------- Config loading ----------
 
 def test_missing_config_uses_defaults():
@@ -120,7 +128,7 @@ def test_custom_sensitive_files_replace_defaults():
 # ---------- Expanded secret scanning ----------
 
 def test_secret_only_on_added_lines_is_flagged():
-    patch = '-api_key = "1234567890abcdef1234567890"\n+api_key = "1234567890abcdef1234567890"'
+    patch = f'-api_key = "{RANDOM_API_KEY}"\n+api_key = "{RANDOM_API_KEY}"'
     _, findings = check_rules([make_file("tests/test_x.py", 1, 1, patch)])
     assert any("CRITICAL" in f for f in findings)
 
@@ -135,7 +143,7 @@ def test_secret_only_on_removed_lines_is_not_flagged():
 def test_placeholder_secret_is_ignored_but_real_one_is_flagged():
     patch = (
         '+api_key = "your-api-key-here-example"\n'
-        '+api_key = "1234567890abcdef1234567890"'
+        f'+api_key = "{RANDOM_API_KEY}"'
     )
     _, findings = check_rules([make_file("tests/test_x.py", 2, 0, patch)])
     critical = [f for f in findings if f.startswith("CRITICAL")]
@@ -144,10 +152,10 @@ def test_placeholder_secret_is_ignored_but_real_one_is_flagged():
 
 def test_new_token_types_are_detected():
     cases = [
-        ("github_pat_11ABCDEFG0aBcDeFgHiJkL", "GitHub fine-grained token"),
+        ("github_pat_" + "11Xk9Qm2Lp7" + "Rt4Vw8Yz3Bc6Nh5Jd", "GitHub fine-grained token"),
         ("AIza" + "A" * 35, "Google API key"),
-        ("xoxb-1234567890-abcdefghij", "Slack token"),
-        ("eyJ" + "a" * 10 + "." + "b" * 10 + "." + "c" * 10, "JWT"),
+        ("xoxb-" + "9Kq2Lp7Rt4" + "Vw8Yz3Bc6N", "Slack token"),
+        ("eyJ" + "Xk9Qm2Lp7R" + "." + "t4Vw8Yz3Bc" + "." + "6Nh5Jd2Kq9", "JWT"),
         ("postgres://user:hunter22@db.example.com/app", "connection URL"),
     ]
     for token, label in cases:

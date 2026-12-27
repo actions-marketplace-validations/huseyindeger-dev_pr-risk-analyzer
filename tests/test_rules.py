@@ -73,10 +73,14 @@ def test_real_test_files_are_detected():
 def test_secret_score_capped_per_file():
     # One file matching three secret patterns: all three are reported,
     # but the +40 penalty must be applied only once for that file.
+    # Random-looking fake values (fragmented in source): this file lives
+    # in a test-file context, so sequential fixture values would be
+    # suppressed as synthetic noise by design.
+    random_key = "Xk9Qm2Lp" + "7Rt4Vw8Yz3Bc6Nh5Jd"
     patch = (
-        '+api_key = "1234567890abcdef1234567890"\n'
+        f'+api_key = "{random_key}"\n'
         '+password = "hunter2"\n'
-        "+AKIA1234567890ABCDEF"
+        "+AKIA" + "9KQ2LP7RT4VW8YZ3"
     )
     files = [make_file("tests/test_config.py", 5, 1, patch)]
     score, findings = check_rules(files)

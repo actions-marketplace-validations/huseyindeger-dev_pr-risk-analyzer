@@ -19,7 +19,7 @@ Automatically analyzes every Pull Request for risk and posts a clear review comm
 | Check | What it catches |
 |-------|-----------------|
 | 🔴 Risk score | 0-100 score for every PR |
-| 🔑 Secret detection | API keys, passwords, AWS/GitHub/GitLab/npm/PyPI/Stripe/Google/Slack tokens, JWTs in added lines — placeholders ignored |
+| 🔑 Secret detection | API keys, passwords, AWS/GitHub/GitLab/npm/PyPI/Stripe/Google/Slack tokens, JWTs in added lines — placeholders ignored, synthetic fixtures in test files ignored |
 | 📏 Large PR | Flags PRs over 200 / 500 / 1000 lines |
 | 🧪 Missing tests | Code changed but no tests touched |
 | ⚙️ Sensitive files | `.env`, Docker, CI workflows, lockfiles |
@@ -166,7 +166,7 @@ checks:
 ```bash
 git clone https://github.com/huseyindeger-dev/pr-risk-analyzer.git
 cd pr-risk-analyzer
-pip install -r requirements.txt
+pip install -r requirements.txt   # or: pip install .
 python src/analyzer.py --demo   # smoke test, no keys needed
 python -m pytest -q tests/      # full test suite
 ```
@@ -175,7 +175,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for details. New users: start with the [G
 
 ## 🚢 Publishing a release
 
-After merging a version bump into `main`, open **Actions → Publish Release → Run workflow** and enter the version without a leading `v` (for example, `1.3.1`). The workflow validates the version, creates an immutable version tag, updates the moving major tag (for example, `v1`), and publishes a GitHub Release with generated notes. It requires the repository's default `GITHUB_TOKEN` to have the workflow's declared `contents: write` permission.
+After merging a version bump into `main`, the release publishes automatically once CI passes on `main`. You can also open **Actions → Publish Release → Run workflow** manually and enter the version without a leading `v`, or leave it empty to use `__version__` from `src/analyzer.py`. The workflow validates the version against `src/analyzer.py`, `pyproject.toml` and `CHANGELOG.md`, creates an immutable version tag, updates the moving major tag (for example, `v1`), and publishes a GitHub Release with generated notes. It requires the repository's default `GITHUB_TOKEN` to have the workflow's declared `contents: write` permission.
 
 ## 🗺️ Roadmap
 
@@ -183,6 +183,8 @@ After merging a version bump into `main`, open **Actions → Publish Release →
 - [x] v1.1 — English documentation, single-comment updates, GitHub API pagination
 - [x] v1.2 — Config file (`.pr-risk.yml`) to tune thresholds, expanded secret scanning
 - [x] v1.3 — Secret redaction before AI, Action outputs + opt-in `fail-threshold` gate, modular codebase
+- [x] v1.3.1 — Hardened secret scanning (unquoted/JSON/generic tokens), strict AI validation, pinned dependencies, automatic releases
+- [x] v1.4 — Pip packaging, synthetic-fixture noise suppression, formatting-tolerant AI validation, release-workflow fixes
 - [ ] GitLab / Bitbucket support
 - [ ] Local CLI mode (`pr-risk analyze ./diff`)
 

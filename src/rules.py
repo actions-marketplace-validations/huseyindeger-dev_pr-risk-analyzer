@@ -64,15 +64,64 @@ def _added_lines(patch: str) -> str:
     )
 
 
-def _has_real_secret_match(pattern: str, patch: str) -> bool:
-    """True if *pattern* matches an added line with a non-placeholder value."""
+# Canonical alphanumeric runs. A long run taken verbatim from one of these
+# sequences (1234567890, abcdefghij, ABC...XYZ012..., ...) is a human-made
+# fixture value, not a credential: real tokens are effectively random.
+_SECRET_SEQUENCE_STRINGS = (
+    "abcdefghijklmnopqrstuvwxyz0123456789",
+    "0123456789abcdefghijklmnopqrstuvwxyz",
+    "abcdefghijklmnopqrstuvwxyz",
+    "0123456789",
+    "0123456789abcdef",
+)
+
+
+def _looks_like_synthetic_value(text: str) -> bool:
+    """True if a matched value is an obvious synthetic/test fixture.
+
+    Covers single-character runs (``AAAA...``), short repeated units
+    (``abcabcabc...``) and long verbatim slices of the alphanumeric
+    sequences above. Used only to cut *finding* noise for fixtures in
+    test files; redaction stays blunt and redacts these values anyway.
+    """
+    segments = [seg.lower() for seg in re.split(r"[^A-Za-z0-9]+", text) if len(seg) >= 8]
+    for segment in segments:
+        if len(set(segment)) == 1:
+            return True
+        for size in (2, 3, 4):
+            unit = segment[:size]
+            if len(segment) >= 12 and (unit * (len(segment) // size + 2))[: len(segment)] == segment:
+                return True
+        for sequence in _SECRET_SEQUENCE_STRINGS:
+            doubled = sequence + sequence
+            reversed_doubled = sequence[::-1] * 2
+            if any(segment[i : i + 10] in doubled or segment[i : i + 10] in reversed_doubled
+                   for i in range(len(segment) - 9)):
+                return True
+    return False
+
+
+def _has_real_secret_match(pattern: str, patch: str, *, fixture_context: bool = False) -> bool:
+    """True if *pattern* matches an added line with a non-placeholder value.
+
+    With ``fixture_context`` (the changed file is a test file), values
+    that are obviously synthetic fixtures (see
+    :func:`_looks_like_synthetic_value`) do not count: test suites
+    legitimately contain fake credentials, and flagging every fixture
+    teaches maintainers to ignore real CRITICAL findings. Random-looking
+    values in test files still count — real leaks do happen there. In
+    source files every non-placeholder match counts, synthetic or not.
+    """
     added = _added_lines(patch)
     if not added:
         return False
     for match in re.finditer(pattern, added):
         lowered = match.group(0).lower()
-        if not any(token in lowered for token in _SECRET_PLACEHOLDERS):
-            return True
+        if any(token in lowered for token in _SECRET_PLACEHOLDERS):
+            continue
+        if fixture_context and _looks_like_synthetic_value(match.group(0)):
+            continue
+        return True
     return False
 
 
@@ -200,9 +249,15 @@ def check_rules(files: list[dict], config: dict | None = None) -> tuple[int, lis
     if checks["secrets"]:
         for f in files:
             patch = f.get("patch", "") or ""
+            # Test files legitimately hold fixture credentials; suppress
+            # only the obviously synthetic ones there (see
+            # _has_real_secret_match). Source files get no such leeway.
+            fixture_context = is_test_file(f["filename"])
             matched_labels = []
             for pattern, label in SECRET_PATTERNS:
-                if label not in matched_labels and _has_real_secret_match(pattern, patch):
+                if label not in matched_labels and _has_real_secret_match(
+                    pattern, patch, fixture_context=fixture_context
+                ):
                     matched_labels.append(label)
             if matched_labels:
                 score += penalties["secret"]
@@ -243,7 +298,10 @@ def _ai_priority(file: dict, sensitive_files: list[str]) -> int:
         priority += 50
     if ".github/workflows/" in filename:
         priority += 40
-    if patch and any(_has_real_secret_match(pattern, patch) for pattern, _ in SECRET_PATTERNS):
+    if patch and any(
+        _has_real_secret_match(pattern, patch, fixture_context=is_test_file(filename))
+        for pattern, _ in SECRET_PATTERNS
+    ):
         priority += 80
 
     changed = min(file.get("additions", 0) + file.get("deletions", 0), 1000)

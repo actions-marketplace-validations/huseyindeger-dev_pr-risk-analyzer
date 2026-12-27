@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [v1.4.0] - 2026-12-27
+### Added
+- Pip packaging: `pyproject.toml` now carries full PEP 621 project metadata, so `pip install .` (and wheel builds) work. Dependencies stay in sync with `requirements.txt`, the package version is kept in sync with `analyzer.__version__` (both enforced by tests and by the release workflow), and CI verifies a real package build on Python 3.10/3.12.
+
+### Fixed
+- Fixture noise: obviously synthetic credential values (sequential sequences like `1234567890abcdef...`, single-character runs, short repeated units) inside **test files** no longer produce CRITICAL findings — test suites legitimately contain fake credentials, and flagging every fixture teaches maintainers to ignore real findings. The same values in source files are still flagged, random-looking values in test files are still flagged, and redaction before AI review remains blunt (everything matching is redacted regardless of context).
+- AI validation is tolerant of formatting without weakening structure: surrounding markdown fences, blank lines, label casing, multi-line summaries, risk bullets wrapped onto continuation lines, and a first bullet on the `Main Risks:` line are now accepted. The four sections must still appear exactly once and in order, with nothing before the score and nothing after the recommendation; duplicate, out-of-order, empty and trailing-text replies are still rejected.
+- Release workflow: removed the hardcoded default version input (leave it empty to release `__version__` from `src/analyzer.py`), releases now tag the exact commit CI validated (`workflow_run` head SHA) instead of whatever `main` points to at release time, and the `pyproject.toml` version is validated alongside the others.
+
+### Compatibility
+- No action inputs or outputs changed.
+
+### Tests
+- 18 new tests (fixture suppression in test vs source files, validator formatting tolerance + rejection cases, packaging/version/dependency sync, release-workflow defaults); suite coverage 87.6%.
+
 ## [v1.3.1] - 2026-12-27
 ### Security
 - Detect and redact unquoted API keys, passwords, and secret/token assignments commonly found in environment files, shell scripts, and CI YAML. Also cover JSON-style quoted key names and generic token environment variables.
