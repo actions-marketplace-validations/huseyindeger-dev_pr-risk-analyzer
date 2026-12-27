@@ -47,6 +47,7 @@ from rules import (  # noqa: E402
     _added_lines,
     _ai_priority,
     _has_real_secret_match,
+    _looks_like_synthetic_value,
     build_diff_summary,
     check_rules,
     is_test_file,
@@ -54,7 +55,7 @@ from rules import (  # noqa: E402
     risk_label,
 )
 
-__version__ = "1.3.1"
+__version__ = "1.4.0"
 
 __all__ = [
     "COMMENT_MARKER",
@@ -68,6 +69,7 @@ __all__ = [
     "_fetch_paginated",
     "_github_headers",
     "_has_real_secret_match",
+    "_looks_like_synthetic_value",
     "_merge_config",
     "analyze_with_ai",
     "build_comment",

@@ -1,3 +1,36 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pr-risk-analyzer"
+version = "1.4.0"
+description = "Automatic PR risk analysis with hybrid AI fallback (GitHub Action + rule-based checks)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+    { name = "Hüseyin Değer" },
+]
+keywords = ["github-action", "pull-request", "code-review", "security", "risk-analysis"]
+# Keep these pins in sync with requirements.txt (enforced by tests).
+dependencies = [
+    "openai==3.76.1",
+    "requests==2.34.2",
+    "PyYAML==6.0.5",
+]
+
+[project.urls]
+Homepage = "https://github.com/huseyindeger-dev/pr-risk-analyzer"
+Repository = "https://github.com/huseyindeger-dev/pr-risk-analyzer"
+Issues = "https://github.com/huseyindeger-dev/pr-risk-analyzer/issues"
+
+# The codebase is a flat set of top-level modules under src/ (the
+# GitHub Action runs src/analyzer.py directly); ship exactly those.
+[tool.setuptools]
+package-dir = { "" = "src" }
+py-modules = ["ai_client", "analyzer", "github_client", "risk_config", "rules"]
+
 [tool.ruff]
 line-length = 120
 target-version = "py310"

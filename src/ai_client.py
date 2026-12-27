@@ -100,37 +100,103 @@ def _get_base_url(provider: dict) -> str | None:
     return provider["base_url_template"].format(account_id=account_id)
 
 
+# Section labels, matched case-insensitively at the start of a line.
+_LABEL_PATTERNS = {
+    "score": re.compile(r"risk\s+score\s*:", re.IGNORECASE),
+    "summary": re.compile(r"summary\s*:", re.IGNORECASE),
+    "risks": re.compile(r"main\s+risks\s*:", re.IGNORECASE),
+    "recommendation": re.compile(r"recommendation\s*:", re.IGNORECASE),
+}
+
+
+def _strip_code_fence(lines: list[str]) -> list[str]:
+    """Drop one pair of surrounding markdown fences, if present.
+
+    Models frequently wrap the whole reply in ``` fences even when told
+    not to; that is formatting, not content, so it is tolerated (and
+    removed from the cleaned reply). An unmatched opening fence is also
+    dropped; a stray closing fence on its own is left in place and will
+    fail validation further down.
+    """
+    if lines and lines[0].startswith("```"):
+        lines = lines[1:]
+        if lines and lines[-1].startswith("```"):
+            lines = lines[:-1]
+    return lines
+
+
 def validate_ai_output(text: str) -> str | None:
     """
-    Accept only the exact review structure requested from the model.
+    Accept replies that follow the requested review structure.
 
-    This is structural validation, not proof that claims are true: the model
-    is still instructed to report only facts present in the untrusted diff.
+    The four sections must appear exactly once, in order, with nothing
+    before the score and nothing after the recommendation — a partial
+    or mixed response cannot pass merely because it contains the right
+    labels somewhere. Formatting variation that does not change the
+    structure is tolerated: surrounding markdown fences, blank lines,
+    label casing, a summary wrapped over several lines, and risk
+    bullets wrapped onto continuation lines.
+
+    This is structural validation, not proof that claims are true: the
+    model is still instructed to report only facts present in the
+    untrusted diff.
     """
     if not text or not isinstance(text, str):
         return None
 
     lines = [line.strip() for line in text.strip().splitlines()]
+    lines = _strip_code_fence(lines)
+    # Blank lines carry no structure; drop them wherever they appear.
+    lines = [line for line in lines if line]
     if len(lines) < 5:
         return None
 
-    # Fixed order and one-line fields prevent a partial/mixed response from
-    # passing merely because it contains the right labels somewhere.
-    score_match = re.fullmatch(r"Risk Score:\s*(100|[1-9]?\d)", lines[0])
+    # Locate every section label; each must occur exactly once, in order.
+    positions: dict[str, int] = {}
+    for name, pattern in _LABEL_PATTERNS.items():
+        found = [i for i, line in enumerate(lines) if pattern.match(line)]
+        if len(found) != 1:
+            return None
+        positions[name] = found[0]
+    if positions["score"] != 0:
+        return None  # no preamble before the score
+    if not (positions["score"] < positions["summary"] < positions["risks"] < positions["recommendation"]):
+        return None
+
+    score_match = re.fullmatch(r"risk\s+score\s*:\s*(100|[1-9]?\d)", lines[0], re.IGNORECASE)
     if not score_match:
         return None
-    if not re.fullmatch(r"Summary:\s*\S.+", lines[1]):
+
+    # Summary may wrap over several lines; the joined text must be non-empty.
+    summary_start = positions["summary"]
+    summary_text = " ".join(
+        _LABEL_PATTERNS["summary"].sub("", lines[summary_start], count=1).strip()
+        if i == summary_start else lines[i]
+        for i in range(summary_start, positions["risks"])
+    ).strip()
+    if not summary_text:
         return None
-    if lines[2] != "Main Risks:":
+
+    # Risks: the section must open with a bullet; later bullets may wrap
+    # onto plain continuation lines. A first bullet written on the
+    # "Main Risks:" line itself is treated as the first risk line.
+    risks_header_remainder = _LABEL_PATTERNS["risks"].sub("", lines[positions["risks"]], count=1).strip()
+    risk_lines = ([risks_header_remainder] if risks_header_remainder else []) + \
+        lines[positions["risks"] + 1 : positions["recommendation"]]
+    if not risk_lines or not re.fullmatch(r"-\s+\S.*", risk_lines[0]):
         return None
-    if not re.fullmatch(
-        r"Recommendation:\s*(Approve|Request changes|Needs careful review)",
-        lines[-1],
+    if any(
+        re.fullmatch(r"-\s*", line)  # a bare dash is not a risk item
+        for line in risk_lines
     ):
         return None
 
-    risk_lines = lines[3:-1]
-    if not risk_lines or any(not re.fullmatch(r"-\s+\S.*", line) for line in risk_lines):
+    # Recommendation must be the final line (no trailing text).
+    if not re.fullmatch(
+        r"recommendation\s*:\s*(Approve|Request changes|Needs careful review)",
+        lines[-1],
+        re.IGNORECASE,
+    ):
         return None
 
     return "\n".join(lines)
