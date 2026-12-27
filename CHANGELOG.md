@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+## [v1.2.0] - 2026-12-27
 ### Added
 - Config file: optional `.pr-risk.yml` (new `config-path` action input) tunes size thresholds, penalties, which checks run, sensitive-file patterns, and the AI diff budget — invalid values fall back to defaults with a warning
 - Expanded secret scanning: GitHub fine-grained/OAuth tokens, AWS temporary keys, Google API keys, Slack tokens/webhooks, JWTs, bearer tokens, and credentials in connection URLs

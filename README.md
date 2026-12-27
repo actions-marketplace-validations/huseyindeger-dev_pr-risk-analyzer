@@ -160,7 +160,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for details. New users: start with the [G
 
 - [x] v1.0 — Hybrid AI + rules, GitHub Action
 - [x] v1.1 — English documentation, single-comment updates, GitHub API pagination
-- [x] Config file (`.pr-risk.yml`) to tune thresholds (next release)
+- [x] v1.2 — Config file (`.pr-risk.yml`) to tune thresholds, expanded secret scanning
 - [ ] GitLab / Bitbucket support
 - [ ] Local CLI mode (`pr-risk analyze ./diff`)
 
