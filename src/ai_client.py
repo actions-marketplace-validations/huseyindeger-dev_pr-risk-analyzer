@@ -126,8 +126,20 @@ def validate_ai_output(text: str) -> str | None:
     return text.strip()
 
 
+# Bound every provider call. Without a timeout a hung/slow provider could
+# stall the whole Action (the SDK default timeout is very generous), and
+# the SDK's built-in retries would multiply that wait before we ever get
+# to try the next provider in the fallback chain.
+AI_TIMEOUT_SECONDS = 30.0
+
+
 def _call_llm(base_url: str, api_key: str, model: str, prompt: str) -> str:
-    client = OpenAI(base_url=base_url, api_key=api_key)
+    client = OpenAI(
+        base_url=base_url,
+        api_key=api_key,
+        timeout=AI_TIMEOUT_SECONDS,
+        max_retries=0,  # fallback chain handles retry via the next provider
+    )
     resp = client.chat.completions.create(
         model=model,
         messages=[
@@ -157,29 +169,29 @@ def analyze_with_ai(diff_summary: str, files_changed: list[str]) -> str | None:
             continue
         base_url = _get_base_url(provider)
         if not base_url:
-            print(f"[AI] {provider['name']}: key var ama account id yok, atlaniyor.")
+            print(f"[AI] {provider['name']}: key present but account id missing, skipping.")
             continue
 
         model = os.getenv(provider["model_env"], provider["default_model"])
         tried_any = True
         try:
-            print(f"[AI] {provider['name']} deneniyor ({model})...")
+            print(f"[AI] Trying {provider['name']} ({model})...")
             raw = _call_llm(base_url, key, model, prompt)
         except Exception as e:
-            print(f"[AI] {provider['name']} basarisiz: {e}. Sonraki saglayiciya geciliyor...")
+            print(f"[AI] {provider['name']} failed: {e}. Moving to the next provider...")
             continue
 
         cleaned = validate_ai_output(raw)
         if cleaned is None:
-            print(f"[AI] {provider['name']} gecersiz/bicimsiz cevap verdi, reddedildi. Sonrakine geciliyor...")
+            print(f"[AI] {provider['name']} returned an invalid or malformed reply; rejected. Moving to the next provider...")
             continue
 
-        print(f"[AI] {provider['name']} basarili ve cevap dogrulandi.")
+        print(f"[AI] {provider['name']} succeeded and the reply was validated.")
         return cleaned
 
     if not tried_any:
-        print("[AI] Hicbir API key yok, AI atlaniyor. Sadece temel (kural) analiz calisacak.")
+        print("[AI] No API key configured; skipping AI. Running rule-based analysis only.")
     else:
-        print("[AI] Tum saglayicilar basarisiz/gecersiz. Temel (kural) analize donuluyor.")
+        print("[AI] All providers failed or returned invalid replies. Falling back to rule-based analysis.")
 
     return None

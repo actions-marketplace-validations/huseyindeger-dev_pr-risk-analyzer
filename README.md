@@ -25,6 +25,7 @@ Automatically analyzes every Pull Request for risk and posts a clear review comm
 | ⚙️ Sensitive files | `.env`, Docker, CI workflows, lockfiles |
 | 🤖 Hybrid AI | Groq → Gemini → OpenRouter → Cloudflare |
 | 🛟 Graceful degradation | AI down? Rules still protect you |
+| 💬 Single comment | New pushes update the same comment instead of spamming the PR |
 
 ## 🖼️ How it works
 
@@ -138,7 +139,7 @@ pip install -r requirements.txt
 python tests/test_rules.py
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for details. New users: start with the [Getting Started guide](GETTING_STARTED.md).
 
 ## 🗺️ Roadmap
 

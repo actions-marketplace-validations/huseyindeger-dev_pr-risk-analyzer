@@ -31,6 +31,42 @@ SECRET_PATTERNS = [
 
 SENSITIVE_FILES = (".env", "docker-compose", "Dockerfile", "package-lock.json", "requirements.txt", ".github/workflows/", "terraform", ".tfvars")
 
+_TEST_DIRS = {"test", "tests", "__tests__", "spec", "specs"}
+
+
+def is_test_file(filename: str) -> bool:
+    """Return True if *filename* looks like a test file.
+
+    Deliberately stricter than a substring check: ``latest.py`` or
+    ``contest.py`` merely *contain* the letters "test" and must not count
+    as tests. Recognised shapes include ``tests/`` directories,
+    ``test_*.py``, ``*_test.go``, ``*.test.ts``, ``*.spec.rb`` and
+    CamelCase suffixes such as ``FooTest.java``.
+    """
+    path = filename.replace("\\", "/")
+    parts = path.split("/")
+
+    if any(part.lower() in _TEST_DIRS for part in parts[:-1]):
+        return True
+
+    basename = parts[-1]
+    lower = basename.lower()
+    if ".test." in lower or ".spec." in lower:
+        return True
+
+    stem = lower.rsplit(".", 1)[0] if "." in lower else lower
+    if stem in {"test", "tests", "conftest"}:
+        return True
+    if stem.startswith(("test_", "test-")):
+        return True
+    if stem.endswith(("_test", "-test", "_tests", "_spec", "-spec", "_specs")):
+        return True
+
+    # CamelCase suffixes (Java/C# style): require a capital 'T' so that
+    # e.g. "Latest" / "Contest" (lowercase 't') do not match.
+    original_stem = basename.rsplit(".", 1)[0] if "." in basename else basename
+    return bool(re.search(r"(?<=[a-z0-9])(Test|Tests|TestCase)$", original_stem))
+
 
 def check_rules(files: list[dict]) -> tuple[int, list[str]]:
     """Returns (risk_score 0-100, findings list)."""
@@ -59,7 +95,7 @@ def check_rules(files: list[dict]) -> tuple[int, list[str]]:
         findings.append(f"Many files changed: {len(files)} files.")
 
     # No tests
-    has_test = any("test" in f.lower() or "spec" in f.lower() for f in filenames)
+    has_test = any(is_test_file(name) for name in filenames)
     has_code = any(f.endswith((".py", ".js", ".ts", ".go", ".java", ".rb", ".php", ".rs")) for f in filenames)
     if has_code and not has_test:
         score += 20
@@ -71,12 +107,19 @@ def check_rules(files: list[dict]) -> tuple[int, list[str]]:
             score += 15
             findings.append(f"Sensitive file changed: `{name}`")
 
-    # Secrets in diff
+    # Secrets in diff: every distinct label is reported, but the +40
+    # penalty is applied at most once per file. A single file matching
+    # several patterns is already critical; stacking +40 per pattern
+    # would inflate the score without adding information.
     for f in files:
         patch = f.get("patch", "") or ""
+        matched_labels = []
         for pattern, label in SECRET_PATTERNS:
-            if re.search(pattern, patch):
-                score += 40
+            if label not in matched_labels and re.search(pattern, patch):
+                matched_labels.append(label)
+        if matched_labels:
+            score += 40
+            for label in matched_labels:
                 findings.append(f"CRITICAL: {label} in `{f['filename']}`")
 
     # TODO/FIXME added
@@ -98,32 +141,87 @@ def risk_label(score: int) -> str:
 
 # ---------- GitHub API ----------
 
-def get_pr_files(owner: str, repo: str, pr_number: int, token: str) -> list[dict]:
-    url = f"https://api.github.com/repos/{owner}/{repo}/pulls/{pr_number}/files"
-    headers = {
+# Hidden marker embedded in every comment we post. On later events
+# (e.g. a new push to the PR) we search for it and *update* our previous
+# comment instead of spamming the PR with a fresh one each time.
+COMMENT_MARKER = "<!-- pr-risk-analyzer -->"
+
+
+def _github_headers(token: str) -> dict:
+    return {
         "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
-    resp = requests.get(url, headers=headers, timeout=30)
-    resp.raise_for_status()
-    return resp.json()
+
+
+def _fetch_paginated(url: str, token: str, per_page: int = 100) -> list:
+    """GET *url* page by page until a short page signals the end.
+
+    GitHub defaults to 30 items per page, so a single request silently
+    truncates PRs with many changed files (or issues with many comments).
+    """
+    items: list = []
+    page = 1
+    while True:
+        resp = requests.get(
+            url,
+            headers=_github_headers(token),
+            params={"per_page": per_page, "page": page},
+            timeout=30,
+        )
+        resp.raise_for_status()
+        batch = resp.json()
+        if not isinstance(batch, list):
+            raise ValueError(f"Unexpected GitHub API response for {url}: {batch!r}")
+        items.extend(batch)
+        if len(batch) < per_page:
+            return items
+        page += 1
+
+
+def get_pr_files(owner: str, repo: str, pr_number: int, token: str) -> list[dict]:
+    url = f"https://api.github.com/repos/{owner}/{repo}/pulls/{pr_number}/files"
+    return _fetch_paginated(url, token)
 
 
 def post_comment(owner: str, repo: str, pr_number: int, token: str, body: str):
     url = f"https://api.github.com/repos/{owner}/{repo}/issues/{pr_number}/comments"
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-    }
-    resp = requests.post(url, headers=headers, json={"body": body}, timeout=30)
+    resp = requests.post(url, headers=_github_headers(token), json={"body": body}, timeout=30)
     resp.raise_for_status()
     print(f"[GitHub] Comment posted on PR #{pr_number}")
 
 
+def find_existing_risk_comment(owner: str, repo: str, pr_number: int, token: str) -> dict | None:
+    """Return our previously posted risk comment, or None if there is none."""
+    url = f"https://api.github.com/repos/{owner}/{repo}/issues/{pr_number}/comments"
+    for comment in _fetch_paginated(url, token):
+        if COMMENT_MARKER in (comment.get("body") or ""):
+            return comment
+    return None
+
+
+def upsert_comment(owner: str, repo: str, pr_number: int, token: str, body: str) -> int | None:
+    """Update our previous comment if one exists, otherwise post a new one.
+
+    Returns the id of the updated comment, or None when a new comment
+    was created.
+    """
+    existing = find_existing_risk_comment(owner, repo, pr_number, token)
+    if existing is None:
+        post_comment(owner, repo, pr_number, token, body)
+        return None
+
+    url = f"https://api.github.com/repos/{owner}/{repo}/issues/comments/{existing['id']}"
+    resp = requests.patch(url, headers=_github_headers(token), json={"body": body}, timeout=30)
+    resp.raise_for_status()
+    print(f"[GitHub] Updated existing risk comment on PR #{pr_number}")
+    return existing["id"]
+
+
 def build_comment(score: int, findings: list[str], ai_text: str | None, files_count: int) -> str:
     lines = [
+        COMMENT_MARKER,
         "## 🛡️ PR Risk Analysis",
         "",
         f"**Risk Score: {score}/100 ({risk_label(score)})** · {files_count} file(s) changed",
@@ -208,7 +306,7 @@ def main():
 
     comment = build_comment(score, findings, ai_text, len(files))
     try:
-        post_comment(owner, repo, pr_number, token, comment)
+        upsert_comment(owner, repo, pr_number, token, comment)
     except requests.HTTPError as e:
         # Fork PRs get a read-only token, so commenting is refused.
         # Don't fail the job for that; print the report to the log instead.
