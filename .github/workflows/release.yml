@@ -16,6 +16,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
+
 jobs:
   release:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
@@ -27,16 +31,17 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Validate version
+      - name: Validate version and create tags
         id: release
         env:
-          INPUT_VERSION: \${{ inputs.version }}
+          INPUT_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
           VERSION="$INPUT_VERSION"
           if [[ -z "$VERSION" ]]; then
-            VERSION="$(python -c 'import re; from pathlib import Path; s=Path("src/analyzer.py").read_text(); m=re.search(r"__version__\\s*=\\s*[\\"\\x27]([0-9]+\\.[0-9]+\\.[0-9]+)[\\"\\x27]", s); print(m.group(1) if m else "")')"
+            VERSION="$(awk -F '"' '/^__version__/ {print $2; exit}' src/analyzer.py)"
           fi
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Version must use semantic version format, for example 1.3.1"
@@ -44,7 +49,7 @@ jobs:
           fi
 
           TAG="v$VERSION"
-          if ! grep -Fqx "__version__ = \\"$VERSION\\"" src/analyzer.py; then
+          if ! grep -Fqx "__version__ = \"$VERSION\"" src/analyzer.py; then
             echo "src/analyzer.py version does not match requested release $TAG"
             exit 1
           fi
@@ -53,8 +58,15 @@ jobs:
             exit 1
           fi
 
+          # Multiple successful main-branch CI runs can queue this workflow.
+          # A completed version release is a clean no-op on subsequent runs.
           if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
-            echo "Tag $TAG already exists; refusing to overwrite a release."
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              echo "$TAG is already published; skipping duplicate release."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Tag $TAG already exists but its release is missing; refusing to overwrite it."
             exit 1
           fi
 
@@ -62,7 +74,7 @@ jobs:
           gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
             -f "ref=refs/tags/$TAG" -f "sha=$TARGET_SHA"
 
-          MAJOR="v\${VERSION%%.*}"
+          MAJOR="v$(printf '%s' "$VERSION" | cut -d. -f1)"
           if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$MAJOR" >/dev/null 2>&1; then
             gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$MAJOR" \
               -f "sha=$TARGET_SHA" -F "force=true"
@@ -73,7 +85,8 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub Release
+        if: steps.release.outputs.skip != 'true'
         env:
-          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
-          TAG: \${{ steps.release.outputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag }}
         run: gh release create "$TAG" --generate-notes --title "$TAG"
