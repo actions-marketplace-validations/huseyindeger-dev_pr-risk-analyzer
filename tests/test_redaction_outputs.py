@@ -71,6 +71,78 @@ def test_build_diff_summary_never_sends_raw_secret_to_ai():
     assert "[REDACTED:" in summary
 
 
+def test_redact_unquoted_env_and_ci_secrets():
+    cases = [
+        ("api_key=sk_live_1234567890abcdef", "sk_live_1234567890abcdef"),
+        ("password=supersecret123", "supersecret123"),
+        ("ACCESS_TOKEN: ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"),
+        ("secret: unquoted-secret-value-123", "unquoted-secret-value-123"),
+    ]
+    for patch, secret in cases:
+        redacted = redact_secrets(patch)
+        assert secret not in redacted, f"unquoted secret leaked: {patch}"
+        assert "[REDACTED:" in redacted
+
+
+def test_unquoted_secrets_are_flagged_by_rule_checks():
+    cases = [
+        "api_key=sk_live_1234567890abcdef",
+        "password=supersecret123",
+        "ACCESS_TOKEN: ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+    ]
+    for patch in cases:
+        _, findings = check_rules([make_file("src/config.py", 1, 0, "+" + patch)])
+        assert any("CRITICAL" in finding for finding in findings), patch
+
+
+def test_provider_specific_tokens_are_redacted():
+    tokens = [
+        "glpat-" + "A" * 24,
+        "npm_" + "B" * 32,
+        "pypi-" + "C" * 55,
+        "sk_live_" + "D" * 20,
+    ]
+    for token in tokens:
+        redacted = redact_secrets("+TOKEN=" + token)
+        assert token not in redacted
+        assert "[REDACTED:" in redacted
+
+
+def test_generic_and_refresh_tokens_are_detected_and_redacted():
+    cases = [
+        "token=generic-token-value-123456",
+        "GITHUB_TOKEN=ghp_ABCDEFGHIJKLMNOPQRSTUV12345678901234",
+        "refresh_token: refresh-token-value-123456",
+        '"session_token": "session-token-value-123456"',
+        "API_TOKEN=api-token-value-1234567890",
+    ]
+    for patch in cases:
+        _, findings = check_rules([make_file("src/config.py", 1, 0, "+" + patch)])
+        assert any("CRITICAL" in finding for finding in findings), patch
+        value = patch.split("=", 1)[-1].split(":", 1)[-1].strip().strip('"')
+        redacted = redact_secrets(patch)
+        assert value not in redacted, f"token leaked: {patch}"
+
+
+def test_json_quoted_secret_keys_are_detected_and_redacted():
+    cases = [
+        ('"api_key": "json-api-key-value-123456"', "json-api-key-value-123456"),
+        ('"password": "json-password-value-123"', "json-password-value-123"),
+        ('"client_secret": "json-client-secret-value-123"', "json-client-secret-value-123"),
+    ]
+    for patch, secret in cases:
+        _, findings = check_rules([make_file("src/config.json", 1, 0, "+" + patch)])
+        assert any("CRITICAL" in finding for finding in findings), patch
+        redacted = redact_secrets(patch)
+        assert secret not in redacted, f"JSON secret leaked: {patch}"
+
+    aws_secret = "A" * 40
+    aws_patch = f'"AWS_SECRET_ACCESS_KEY": "{aws_secret}"'
+    _, aws_findings = check_rules([make_file("src/config.json", 1, 0, "+" + aws_patch)])
+    assert any("CRITICAL" in finding for finding in aws_findings)
+    assert aws_secret not in redact_secrets(aws_patch)
+
+
 def test_redact_empty_and_clean_text():
     assert redact_secrets("") == ""
     clean = "+print('hello')"
@@ -182,4 +254,4 @@ def test_analyzer_facade_reexports_module_api():
     assert analyzer.resolve_config is risk_config.resolve_config
     assert analyzer.get_pr_files is github_client.get_pr_files
     assert analyzer.build_comment is github_client.build_comment
-    assert analyzer.__version__ == "1.3.0"
+    assert analyzer.__version__ == "1.3.1"

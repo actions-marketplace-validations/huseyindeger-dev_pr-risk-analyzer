@@ -19,7 +19,7 @@ Automatically analyzes every Pull Request for risk and posts a clear review comm
 | Check | What it catches |
 |-------|-----------------|
 | 🔴 Risk score | 0-100 score for every PR |
-| 🔑 Secret detection | API keys, passwords, AWS/GitHub/Google/Slack tokens, JWTs in added lines — placeholders ignored |
+| 🔑 Secret detection | API keys, passwords, AWS/GitHub/GitLab/npm/PyPI/Stripe/Google/Slack tokens, JWTs in added lines — placeholders ignored |
 | 📏 Large PR | Flags PRs over 200 / 500 / 1000 lines |
 | 🧪 Missing tests | Code changed but no tests touched |
 | ⚙️ Sensitive files | `.env`, Docker, CI workflows, lockfiles |
@@ -80,8 +80,10 @@ jobs:
   analyze:
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pull-requests: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: huseyindeger-dev/pr-risk-analyzer@v1
         with:
           groq-api-key: ${{ secrets.GROQ_API_KEY }}
@@ -156,7 +158,7 @@ checks:
 ## 🔒 Privacy & security
 
 - Rule checks run **entirely inside GitHub Actions** — code never leaves the runner.
-- AI mode sends only a **truncated diff** to the provider you choose, using **your own key** — and suspected secrets in that diff are replaced with `[REDACTED: ...]` markers first, so secret values never leave the runner.
+- AI mode sends only a **truncated diff** to the provider you choose, using **your own key** — and suspected secrets in that diff are replaced with `[REDACTED: ...]` markers first. Detection is pattern-based, so treat it as defense-in-depth and never commit real credentials.
 - We never log secrets. Patterns are regex-based (added lines only, placeholders ignored), no external calls for rules. See [SECURITY.md](SECURITY.md) to report a vulnerability privately.
 
 ## 🧪 Development
@@ -170,6 +172,10 @@ python -m pytest -q tests/      # full test suite
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for details. New users: start with the [Getting Started guide](GETTING_STARTED.md).
+
+## 🚢 Publishing a release
+
+After merging a version bump into `main`, open **Actions → Publish Release → Run workflow** and enter the version without a leading `v` (for example, `1.3.1`). The workflow validates the version, creates an immutable version tag, updates the moving major tag (for example, `v1`), and publishes a GitHub Release with generated notes. It requires the repository's default `GITHUB_TOKEN` to have the workflow's declared `contents: write` permission.
 
 ## 🗺️ Roadmap
 
