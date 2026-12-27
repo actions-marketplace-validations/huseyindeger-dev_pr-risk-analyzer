@@ -12,6 +12,7 @@ jobs:
         with:
           groq-api-key: ${{ secrets.GROQ_API_KEY }}
           gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
+          # fail-threshold: 60   # uncomment to fail the step on high-risk PRs
           # openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
           # cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           # cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
