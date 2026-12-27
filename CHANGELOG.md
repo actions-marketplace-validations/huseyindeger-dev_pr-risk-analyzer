@@ -1,7 +1,10 @@
 # Changelog
 
-## [Unreleased] - v1.1.0
+## [Unreleased]
+
+## [v1.1.0] - 2026-12-27
 ### Added
+- Documentation and log messages are now fully in English; the Turkish getting-started guide was replaced by `GETTING_STARTED.md`
 - Single-comment upsert: re-runs on new PR pushes update the existing risk comment (found via a hidden `<!-- pr-risk-analyzer -->` marker) instead of posting a new one each time
 - GitHub API pagination for PR files and issue comments, so PRs with more than 30 changed files are fully analysed
 - AI reply validation: malformed or invented answers are rejected and the next provider is tried
