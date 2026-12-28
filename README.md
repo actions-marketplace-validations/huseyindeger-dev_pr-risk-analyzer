@@ -23,7 +23,7 @@ Automatically analyzes every Pull Request for risk and posts a clear review comm
 | 📏 Large PR | Flags PRs over 200 / 500 / 1000 lines |
 | 🧪 Missing tests | Code changed but no tests touched |
 | ⚙️ Sensitive files | `.env`, Docker, CI workflows, lockfiles |
-| 🤖 Hybrid AI | Groq → Gemini → OpenRouter → Cloudflare |
+| 🤖 Hybrid AI | Groq → Gemini → OpenRouter → Cloudflare, then rule-only fallback |
 | 🛟 Graceful degradation | AI down? Rules still protect you |
 | 💬 Single comment | New pushes update the same comment instead of spamming the PR |
 | ⚙️ Configurable | Optional `.pr-risk.yml` tunes thresholds, penalties, checks and the AI diff budget |
@@ -53,7 +53,7 @@ PR opened
        └─ All failed? → Post rule-only comment ✅
 ```
 
-Each provider is tried in order. First success wins. No single point of failure.
+Each configured AI provider is tried in order; the first valid response wins. If all four providers fail, are rate-limited, or return an invalid response, the Action still completes with its always-available rule-based analysis. The rule-only fallback is a safety net, not a fifth AI provider.
 
 ## 🚀 Quick start — no AI key required
 
