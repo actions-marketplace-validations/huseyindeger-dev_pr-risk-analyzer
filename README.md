@@ -45,15 +45,17 @@ PR opened
   │
   ├─ Rule checks (always, free, no key, offline)
   │
-  └─ AI review (optional, your free key)
-       ├─ 1. Groq (free, fastest)
-       ├─ 2. Gemini (free)
-       ├─ 3. OpenRouter free models
-       ├─ 4. Cloudflare Workers AI (free)
-       └─ All failed? → Post rule-only comment ✅
+  └─ Optional AI review (your own free-tier API keys)
+       ├─ 1. Groq
+       ├─ 2. Gemini
+       ├─ 3. OpenRouter
+       └─ 4. Cloudflare Workers AI
+
+  5. Rule-only fallback (not an AI provider)
+       └─ All AI providers failed or returned invalid output? → Post rule-only comment ✅
 ```
 
-Each configured AI provider is tried in order; the first valid response wins. If all four providers fail, are rate-limited, or return an invalid response, the Action still completes with its always-available rule-based analysis. The rule-only fallback is a safety net, not a fifth AI provider.
+The four AI providers are tried in order; the first valid response wins. If all four providers fail, are rate-limited, or return an invalid response, the Action still completes with its always-available rule-based analysis. The rule-only fallback is a safety net, not a fifth AI provider.
 
 ## 🚀 Quick start — no AI key required
 
